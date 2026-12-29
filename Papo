@@ -1,0 +1,61 @@
+<!doctype html><html lang="pt-br"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Papo de Galinha</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#ffffff">
+<style>:root{color-scheme:light}html,body{background:#fff;color:#000}body{font-family:sans-serif;max-width:800px;margin:auto;padding:12px}
+nav button{padding:8px 14px;background:#fff;color:#000;border:1px solid #999}
+input,button,select{background:#fff!important;color:#000!important;border:1px solid #999;margin:3px;padding:8px;font-size:16px}
+.ic{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.b{display:none}.b.on{display:block}table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #ddd;padding:6px}tr.cl{cursor:pointer}</style></head><body>
+<h2>Papo de Galinha</h2>
+<nav><button onclick="aba('v')">Vendas</button><button onclick="aba('e')">Entrada</button><button onclick="aba('s')">Estoque</button><button onclick="aba('r')">Resumo</button></nav>
+<div id="v" class="b on"><p><b>Código do produto</b></p>
+<input id="vc" placeholder="Código do produto" onkeydown="if(event.key=='Enter')add()"><button class="ic" onclick="ler('vc')" title="Câmera">📷</button><button onclick="add()">Adicionar</button>
+<video id="cam" style="display:none;width:100%"></video>
+<table id="car"></table><b id="tot"></b><br><button onclick="fim()">Finalizar venda</button></div>
+<div id="e" class="b">
+<input id="ec" placeholder="Código de barras"><button class="ic" onclick="ler('ec')" title="Câmera">📷</button><button onclick="ger()">Gerar código</button><br>
+<svg id="bar" height="75"></svg><button onclick="window.print()">Imprimir etiqueta</button><br>
+<input id="en" placeholder="Nome"><input id="eq" type="number" placeholder="Quantidade"><input id="ecu" type="number" step="0.01" placeholder="Custo"><input id="ep" type="number" step="0.01" placeholder="Preço"><br>
+<label><input type="checkbox" id="pe" onchange="lo.style.display=this.checked?'block':'none'"> Produto perecível</label>
+<div id="lo" style="display:none"><input id="el" placeholder="Lote"> Fabricação <input id="ef" type="date"> Validade <input id="ev" type="date"></div>
+<button onclick="ent()">Salvar entrada</button></div>
+<div id="s" class="b"></div>
+<div id="r" class="b"></div>
+<script>
+let D=JSON.parse(localStorage.pg||'{"p":{},"v":[]}'),C=[];
+const S=()=>localStorage.pg=JSON.stringify(D);
+const tq=p=>p.l.reduce((s,l)=>s+l.q,0);
+function aba(x){document.querySelectorAll('.b').forEach(e=>e.classList.toggle('on',e.id==x));if(x=='r')res();if(x=='s')est()}
+function ent(){let c=ec.value;if(!c||!en.value)return alert('Informe código e nome');
+let p=D.p[c]||(D.p[c]={l:[]});p.n=en.value;p.pr=+ep.value;p.cu=+ecu.value;p.per=pe.checked;
+p.l.push({lote:el.value,f:ef.value,v:pe.checked?ev.value:'',q:+eq.value});S();alert('Entrada salva')}
+function add(){let c=vc.value;if(!D.p[c])return alert('Produto não cadastrado');
+let i=C.find(x=>x.c==c);i?i.q++:C.push({c,q:1});vc.value='';show()}
+function show(){car.innerHTML=C.map(i=>`<tr><td>${D.p[i.c].n}</td><td>${i.q}</td><td>R$ ${(i.q*D.p[i.c].pr).toFixed(2)}</td></tr>`).join('');
+tot.textContent='Total: R$ '+C.reduce((s,i)=>s+i.q*D.p[i.c].pr,0).toFixed(2)}
+function fim(){for(const i of C){let p=D.p[i.c];if(tq(p)<i.q)return alert('Sem estoque: '+p.n)}
+let t=0;for(const i of C){let p=D.p[i.c],n=i.q;t+=n*p.pr;
+p.l.sort((a,b)=>(a.v||'9').localeCompare(b.v||'9'));
+for(const l of p.l){let x=Math.min(l.q,n);l.q-=x;n-=x}p.l=p.l.filter(l=>l.q>0)}
+D.v.push({d:new Date().toISOString(),t});C=[];S();show();alert('Venda feita')}
+function est(){s.innerHTML='<table>'+Object.entries(D.p).map(([c,p])=>`<tr class="cl" onclick="det('${c}')"><td>${p.n}</td><td>${c}</td><td>${tq(p)}</td></tr>`).join('')+'</table><div id="dt"></div>'}
+function det(c){let p=D.p[c];dt.innerHTML=`<h4>${p.n}</h4>Custo: R$ ${p.cu.toFixed(2)}<br>Preço: R$ ${p.pr.toFixed(2)}<br>Perecível: ${p.per?'sim':'não'}`+(p.per?'<br>'+p.l.map(l=>`Lote ${l.lote} | fab ${l.f} | val ${l.v} | qtd ${l.q}`).join('<br>'):'')}
+function res(){let h=d=>D.v.filter(v=>Date.now()-new Date(v.d)<d*864e5).reduce((s,v)=>s+v.t,0).toFixed(2);
+let low=Object.values(D.p).filter(p=>tq(p)<=5).map(p=>p.n+' ('+tq(p)+')');
+let ven=[];Object.values(D.p).forEach(p=>p.l.forEach(l=>{if(l.v&&new Date(l.v)-Date.now()<7*864e5)ven.push(p.n+' lote '+l.lote+' vence '+l.v)}));
+r.innerHTML=`<p>Hoje: R$ ${h(1)}<br>Semana: R$ ${h(7)}<br>Mês: R$ ${h(30)}</p><h4>Estoque baixo</h4>${low.join('<br>')||'nenhum'}<h4>Vencendo em 7 dias</h4>${ven.join('<br>')||'nenhum'}`}
+function ger(){let d='2'+String(Math.floor(Math.random()*1e11)).padStart(11,'0'),s=0;
+[...d].forEach((x,i)=>s+=x*(i%2?3:1));d+=(10-s%10)%10;ec.value=d;ean(d)}
+function ean(d){const L=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'],
+G=['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'],
+P=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+let q=P[d[0]],b='101';for(let i=1;i<7;i++){let n=+d[i];b+=q[i-1]=='L'?L[n]:G[n]}
+b+='01010';for(let i=7;i<13;i++)b+=[...L[+d[i]]].map(x=>1-x).join('');b+='101';
+bar.setAttribute('width',b.length*2);
+bar.innerHTML=[...b].map((x,i)=>x=='1'?`<rect x="${i*2}" width="2" height="60"/>`:'').join('')+`<text x="0" y="72" font-size="11">${d}</text>`}
+async function ler(id){if(!('BarcodeDetector' in window))return alert('Use o Chrome ou um leitor USB');
+let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+cam.srcObject=s;cam.style.display='block';cam.play();let det=new BarcodeDetector();
+let t=setInterval(async()=>{let x=await det.detect(cam);if(x.length){document.getElementById(id).value=x[0].rawValue;
+clearInterval(t);s.getTracks().forEach(k=>k.stop());cam.style.display='none';if(id=='vc')add()}},400)}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
